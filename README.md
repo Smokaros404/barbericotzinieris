@@ -30,6 +30,15 @@ Or copy `.env.example` to `.env`, fill it in, and just run `npm start`. The `.en
 
 Other hosts work too (Railway, Fly.io, any VPS): run `node server.js` with the same variables and keep DATA_DIR on persistent storage.
 
+## Free hosting (Render free plan, no card)
+The free plan has no disk and sleeps after 15 idle minutes. Two free services fix both:
+1. **Storage, Upstash** (upstash.com): create a Redis database, open its "REST API" section, and copy
+   `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` into Render > Environment.
+   The logs then say "Storage: Upstash (cloud)", and bookings survive restarts. Bookings older than 60 days are deleted automatically.
+2. **Keep awake + reminders, cron-job.org**: create a free cron job that opens
+   `https://<your-site>.onrender.com/api/tick` every 5 minutes.
+   This keeps the site awake and sends due reminder texts.
+
 ## Settings
 - Opening hours: 09:00-19:00 every 30 minutes, closed Sundays (`OPEN` in server.js and `validDate`).
 - SHOP_TZ: time zone for "today" (default Europe/Athens).

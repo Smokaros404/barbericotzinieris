@@ -6,6 +6,9 @@
 <meta name="theme-color" content="#000000">
 <title>Blade &amp; Co. Barbershop – Book your cut</title>
 <meta name="description" content="Blade & Co. barbershop. Pick a day and a time and book your cut online.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Blade &amp; Co. Barbershop – Book your cut">
+<meta property="og:description" content="Sharp cuts, no waiting. Pick a day and a time, and the chair is yours.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23000' stroke='%23d9d9d9' stroke-width='4'/%3E%3Ctext x='32' y='44' font-family='Impact,sans-serif' font-size='34' text-anchor='middle' fill='%23fff'%3EB%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -199,6 +202,7 @@ input[type=date]{color-scheme:dark}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .err{color:#ff6b74;font-size:.85rem;min-height:1.3em;margin-top:8px}
 .row{display:flex;gap:10px;margin-top:22px}
+.note{color:var(--dim);font-size:.78rem;margin:6px 0 0;line-height:1.45}
 .row .btn{flex:1}
 .row .btn.ghost{flex:0 0 auto}
 .done{text-align:center;padding:6px 0}
@@ -336,6 +340,7 @@ footer{border-top:1px solid var(--line);margin-top:40px}
               <label for="ln">Surname</label><input id="ln" autocomplete="family-name" maxlength="60">
               <label for="ph">Mobile number (for your reminder text)</label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="+30 690 000 0000" maxlength="25">
               <div class="err" id="err" role="alert"></div>
+              <p class="note">We use your name and number only for this booking and its reminder text, and delete them within 60 days of your appointment.</p>
               <div class="row"><button class="btn ghost" data-back="2">Back</button><button class="btn" id="book">Book my cut</button></div>
             </section>
 

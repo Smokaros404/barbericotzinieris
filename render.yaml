@@ -1,7 +1,9 @@
 # Render Blueprint: New > Blueprint > pick this repository.
-# Free plan: no persistent disk, so bookings are erased on every restart/redeploy,
-# and the service sleeps when idle. For real use switch to plan: starter and add the
-# disk block below (mountPath /var/data) plus DATA_DIR=/var/data.
+# Runs on the FREE plan. To make that work for a real shop:
+#  - Bookings are stored in Upstash Redis (free, upstash.com), because the free plan has no disk.
+#  - A free scheduler (cron-job.org) opens https://<your-site>/api/tick every 5 minutes.
+#    That keeps the site awake and sends reminder texts on time.
+# Values marked "sync: false" are secrets: enter them in Render > Environment, never in this file.
 services:
   - type: web
     name: blade-and-co
@@ -17,11 +19,23 @@ services:
         value: "1"
       - key: SHOP_TZ
         value: Europe/Athens
+      - key: SHOP_NAME
+        value: Blade & Co.
+      - key: DEFAULT_COUNTRY_CODE
+        value: "30"
       - key: BARBER_EMAIL
         sync: false
       - key: BARBER_PASSWORD
         sync: false
-    # disk:
-    #   name: data
-    #   mountPath: /var/data
-    #   sizeGB: 1
+      # Storage (Upstash > your database > REST API)
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      # SMS reminders (Twilio console)
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM
+        sync: false

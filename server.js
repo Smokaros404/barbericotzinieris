@@ -36,8 +36,50 @@ try { DB = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {}
 const BFILE = path.join(DIR, 'blocks.json');
 let BLK = [];
 try { BLK = JSON.parse(fs.readFileSync(BFILE, 'utf8')); } catch (e) {}
-const saveBlk = () => { fs.writeFileSync(BFILE + '.tmp', JSON.stringify(BLK)); fs.renameSync(BFILE + '.tmp', BFILE); };
-const save = () => { fs.writeFileSync(FILE + '.tmp', JSON.stringify(DB)); fs.renameSync(FILE + '.tmp', FILE); };
+// Optional cloud storage: Upstash Redis (free tier, no card). Use it on hosts without a
+// persistent disk (Render free plan), so bookings survive restarts and redeploys.
+const KV_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
+const KV_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const KV_ON = !!(KV_URL && KV_TOKEN);
+const KV_PREFIX = process.env.KV_PREFIX || 'bc:';
+async function kv(cmd) {
+  const r = await fetch(KV_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + KV_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(10000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error('Upstash ' + r.status + ' ' + (j.error || ''));
+  return j.result;
+}
+// Writes go out one at a time per key; if several saves happen during a write, only the latest is sent.
+const pending = {}, busyKey = {};
+async function push(name, getValue) {
+  if (!KV_ON) return;
+  if (busyKey[name]) { pending[name] = true; return; }
+  busyKey[name] = true;
+  try {
+    do {
+      pending[name] = false;
+      for (let i = 0; ; i++) {
+        try { await kv(['SET', KV_PREFIX + name, JSON.stringify(getValue())]); break; }
+        catch (e) { console.error('Saving ' + name + ' to Upstash failed:', e.message); if (i >= 4) break; await new Promise(r => setTimeout(r, 1000 * 2 ** i)); }
+      }
+    } while (pending[name]);
+  } finally { busyKey[name] = false; }
+}
+const writeFile = (f, v) => { try { fs.writeFileSync(f + '.tmp', JSON.stringify(v)); fs.renameSync(f + '.tmp', f); } catch (e) { if (!KV_ON) throw e; } };
+const saveBlk = () => { writeFile(BFILE, BLK); push('blocks', () => BLK); };
+const save = () => { writeFile(FILE, DB); push('bookings', () => DB); };
+async function loadCloud() {
+  if (!KV_ON) return;
+  // If this fails we stop instead of starting empty, so we never overwrite saved bookings.
+  const [b, k] = await Promise.all([kv(['GET', KV_PREFIX + 'bookings']), kv(['GET', KV_PREFIX + 'blocks'])]);
+  if (b) DB = JSON.parse(b); else if (DB.length) save();
+  if (k) BLK = JSON.parse(k); else if (BLK.length) saveBlk();
+}
+// Personal data is kept only as long as needed: drop bookings more than 60 days old.
+function prune() {
+  const cut = new Date(Date.parse(today() + 'T00:00:00Z') - 60 * 864e5).toISOString().slice(0, 10);
+  const n = DB.length; DB = DB.filter(b => b.date >= cut);
+  if (DB.length !== n) save();
+}
 
 const OPEN = [];
 for (let h = 9; h <= 19; h++) { OPEN.push(h + ':00'); if (h < 19) OPEN.push(h + ':30'); }
@@ -88,6 +130,7 @@ function validDate(d) {
   if (!realDate(d)) return 'Invalid date.';
   if (d < today()) return 'That date has passed.';
   if (new Date(d + 'T12:00:00Z').getUTCDay() === 0) return 'We are closed on Sundays.';
+  if (Date.parse(d + 'T00:00:00Z') - Date.parse(today() + 'T00:00:00Z') > 200 * 864e5) return 'That date is too far ahead.';
   return '';
 }
 
@@ -95,6 +138,13 @@ async function api(req, res, url) {
   const route = req.method + ' ' + url.pathname;
   if (req.method !== 'GET' && !(req.headers['content-type'] || '').includes('application/json'))
     return send(res, 415, { error: 'Unsupported request.' });
+
+  // Called every few minutes by a free scheduler (e.g. cron-job.org): keeps a free host awake
+  // and sends any reminders that are due. Safe to call often: each reminder is sent only once.
+  if (route === 'GET /api/tick') {
+    remind().catch(e => console.error('Reminder run failed:', e.message));
+    return send(res, 200, { ok: true, sms: SMS_ON, storage: KV_ON ? 'upstash' : 'file' });
+  }
 
   if (route === 'GET /api/slots') {
     const d = url.searchParams.get('date') || '';
@@ -241,7 +291,7 @@ const SEC = {
 };
 if (PROD) SEC['Strict-Transport-Security'] = 'max-age=31536000';
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   for (const k in SEC) res.setHeader(k, SEC[k]);
   try {
     const url = new URL(req.url, 'http://x');
@@ -255,8 +305,17 @@ http.createServer(async (req, res) => {
   } catch (e) {
     if (!res.headersSent) send(res, 400, { error: 'Bad request.' }); else res.end();
   }
-}).listen(PORT, () => {
-  console.log('Blade & Co. running on port ' + PORT);
-  console.log(SMS_ON ? 'SMS reminders are ON' : 'SMS reminders are OFF (set the TWILIO_* variables to turn them on)');
-  if (SMS_ON) { setInterval(remind, 60000); setTimeout(remind, 5000); }
 });
+
+(async () => {
+  try { await loadCloud(); }
+  catch (e) { console.error('Could not load bookings from Upstash, not starting:', e.message); process.exit(1); }
+  prune();
+  setInterval(prune, 6 * 3600e3).unref();
+  server.listen(PORT, () => {
+    console.log(SHOP + ' running on port ' + PORT);
+    console.log('Storage: ' + (KV_ON ? 'Upstash (cloud)' : 'file in ' + DIR + (PROD ? ' (lost on restart unless this is a persistent disk)' : '')));
+    console.log(SMS_ON ? 'SMS reminders are ON' + (DRY ? ' (dry run: texts are only printed)' : '') : 'SMS reminders are OFF (set the TWILIO_* variables to turn them on)');
+    if (SMS_ON) { setInterval(remind, 60000); setTimeout(remind, 5000); }
+  });
+})();
