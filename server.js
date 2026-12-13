@@ -2,6 +2,14 @@
 // Blade & Co. booking server. No dependencies: run with `node server.js`.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 
+// Optional .env file next to server.js (KEY=value per line). Real environment variables win.
+try {
+  for (const line of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/i);
+    if (m && !line.trim().startsWith('#') && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
+  }
+} catch (e) {}
+
 const PORT = process.env.PORT || 3000;
 const DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const TZ = process.env.SHOP_TZ || 'Europe/Athens';
@@ -73,8 +81,11 @@ const readBody = req => new Promise((ok, no) => {
   req.on('end', () => { try { ok(JSON.parse(s || '{}')); } catch (e) { no(e); } });
 });
 
+// Real calendar date in YYYY-MM-DD form (rejects things like 2026-02-31).
+const realDate = d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(new Date(d + 'T12:00:00Z')) && new Date(d + 'T12:00:00Z').toISOString().slice(0, 10) === d;
+
 function validDate(d) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(new Date(d + 'T12:00:00Z'))) return 'Invalid date.';
+  if (!realDate(d)) return 'Invalid date.';
   if (d < today()) return 'That date has passed.';
   if (new Date(d + 'T12:00:00Z').getUTCDay() === 0) return 'We are closed on Sundays.';
   return '';
@@ -136,7 +147,7 @@ async function api(req, res, url) {
     if (!authed(req)) return send(res, 401, { error: 'Sign in required.' });
     const b = await readBody(req);
     const date = String(b.date || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date + 'T12:00:00Z'))) return send(res, 400, { error: 'Invalid date.' });
+    if (!realDate(date)) return send(res, 400, { error: 'Invalid date.' });
     if (date < today()) return send(res, 400, { error: 'That date has passed.' });
     const times = Array.isArray(b.times) ? [...new Set(b.times.map(String).filter(t => OPEN.includes(t)))] : [];
     const all = b.all === true || times.length === OPEN.length;
@@ -236,8 +247,9 @@ http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-      return res.end(fs.readFileSync(path.join(__dirname, 'public', 'index.html')));
+      const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      return res.end(html);
     }
     res.writeHead(404); res.end('Not found');
   } catch (e) {

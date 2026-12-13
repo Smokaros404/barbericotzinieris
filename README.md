@@ -14,6 +14,8 @@ On Windows (PowerShell):
 
     $env:BARBER_EMAIL="you@example.com"; $env:BARBER_PASSWORD="a-long-password"; node server.js
 
+Or copy `.env.example` to `.env`, fill it in, and just run `npm start`. The `.env` file is ignored by git.
+
 ## Put it online (Render.com example)
 1. Upload this folder to a private GitHub repository.
 2. On Render: New > Web Service > pick the repository. Runtime: Node. Start command: `node server.js`.
@@ -31,7 +33,7 @@ Other hosts work too (Railway, Fly.io, any VPS): run `node server.js` with the s
 ## Settings
 - Opening hours: 09:00-19:00 every 30 minutes, closed Sundays (`OPEN` in server.js and `validDate`).
 - SHOP_TZ: time zone for "today" (default Europe/Athens).
-- Work photos: edit the `WORKS` list in public/index.html.
+- Work photos: edit the `WORKS` list in public/index.html (set `src` to an image URL).
 
 ## SMS reminders (1 hour before)
 The server texts each client once, about an hour before their cut. It uses Twilio (twilio.com).
