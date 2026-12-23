@@ -1,4 +1,4 @@
-# Blade & Co. booking site
+# Balkan Cuts booking site
 
 Clients book on the website. You log in (bottom of the page, "Barber login") and see every reservation on any device.
 The server checks your password and stores all bookings. It also blocks double bookings.
@@ -42,7 +42,12 @@ The free plan has no disk and sleeps after 15 idle minutes. Two free services fi
 ## Settings
 - Opening hours: 09:00-19:00 every 30 minutes, closed Sundays (`OPEN` in server.js and `validDate`).
 - SHOP_TZ: time zone for "today" (default Europe/Athens).
-- Work photos: edit the `WORKS` list in public/index.html (set `src` to an image URL).
+- Work photos: put the image in public/assets, then edit the `WORKS` list in public/index.html (`src: '/assets/my-photo.jpg'`).
+  Use simple file names (letters, numbers, `-`, `_`). Portrait photos about 800 pixels wide look best.
+- Languages: the site opens in Greek on Greek phones and in English elsewhere, and visitors can switch. Greek wording is the `EL` list in public/index.html.
+- Instagram: the address is `INSTAGRAM` in the script, plus the links in the page (search for `instagram.com`).
+- Logo: public/assets/logo.svg. The page itself has the same artwork inside it, so it can be animated.
+- SITE_URL: only needed with your own domain, so shared links show the logo. Render's own address is picked up automatically.
 
 ## SMS reminders (1 hour before)
 The server texts each client once, about an hour before their cut. It uses Twilio (twilio.com).
@@ -54,7 +59,7 @@ Reminders are skipped for bookings made less than an hour ahead, and nothing is 
    - TWILIO_AUTH_TOKEN = your Auth Token
    - TWILIO_FROM = the sender phone number (+1...), or a Messaging Service SID starting with MG
    - DEFAULT_COUNTRY_CODE = 30 (used when a client types a number without +, default is 30)
-   - SHOP_NAME = the name shown in the text (default "Blade & Co.")
+   - SHOP_NAME = the name shown in the text (default "Balkan Cuts")
 3. Redeploy. The logs should say "SMS reminders are ON".
 
 IMPORTANT: the server must be awake at the time of the reminder. Render's free plan puts the service to sleep when idle, so reminders will be missed. Use a paid (always-on) plan.
@@ -63,7 +68,7 @@ To test without sending real texts, set SMS_DRY_RUN=1: the text is printed in th
 
 ## Blocking days and hours (barber dashboard)
 Log in with "Barber login", then open the "Block time" tab.
-- Pick a date, then tap "Block whole day", or tap the hours to close (white = blocked) and press "Save hours".
+- Pick a date, then tap "Block whole day", or tap the hours to close (orange = blocked) and press "Save hours".
 - Blocked days are greyed out in the clients' calendar, and blocked hours can't be chosen.
 - Existing bookings inside a blocked time are NOT cancelled. The dashboard tells you how many there are, and you cancel them in the Reservations tab.
 - Press x next to a blocked entry to open that time again.

@@ -1,5 +1,5 @@
 {
-  "name": "blade-and-co-booking",
+  "name": "balkan-cuts-booking",
   "version": "1.0.0",
   "private": true,
   "scripts": { "start": "node server.js" },
