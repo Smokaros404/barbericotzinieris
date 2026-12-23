@@ -32,7 +32,12 @@ services:
         sync: false
       - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
-      # SMS reminders (Twilio console)
+      # SMS reminders from the shop's Android phone (username and password shown in the SMSGate app)
+      - key: SMSGATE_USER
+        sync: false
+      - key: SMSGATE_PASSWORD
+        sync: false
+      # Or SMS reminders with Twilio (paid)
       - key: TWILIO_ACCOUNT_SID
         sync: false
       - key: TWILIO_AUTH_TOKEN

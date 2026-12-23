@@ -310,6 +310,10 @@ footer{border-top:1px solid var(--line)}
 .ar>b{font-family:var(--display);font-size:1.3rem;min-width:66px;font-variant-numeric:tabular-nums}
 .ar>div{flex:1;min-width:0;word-break:break-word}
 .ar a{color:var(--mute);font-size:.9rem}
+.smsbox{margin-top:24px;border:1px solid var(--line2);border-radius:14px;padding:14px 16px}
+.smsbox summary{cursor:pointer;font-weight:600}
+.smsbox .sub{margin:12px 0 0}
+.smsbox .row .btn{flex:1}
 .svcline{color:var(--orange-hi);font-size:.92rem}
 .tabs{display:flex;gap:6px;margin-bottom:20px;padding:4px;border:1px solid var(--line2);border-radius:14px}
 .tab{flex:1;padding:11px;border-radius:10px;border:0;background:none;color:var(--mute);cursor:pointer;transition:all .25s}
@@ -505,7 +509,14 @@ footer{border-top:1px solid var(--line)}
     </div>
     <div id="adash" hidden>
       <div class="tabs"><button class="tab on" data-tab="res" data-t>Reservations</button><button class="tab" data-tab="blk" data-t>Block time</button><button class="tab" data-tab="prc" data-t>Prices</button></div>
-      <div id="tres"><p class="sub" id="acount"></p><div id="alist"></div></div>
+      <div id="tres"><p class="sub" id="acount"></p><div id="alist"></div>
+        <details class="smsbox"><summary data-t>Text reminders</summary>
+          <p class="sub" id="smsvia"></p>
+          <div id="smsform"><label for="sp" data-t>Send a test text to</label><input id="sp" type="tel" inputmode="tel" placeholder="+30 690 000 0000" maxlength="25">
+          <div class="err" id="smsg" role="status"></div>
+          <div class="row"><button class="btn ghost" id="ssend" data-t>Send test text</button></div></div>
+        </details>
+      </div>
       <div id="tprc" hidden>
         <p class="sub" data-t>Set the price in euros for each option. Leave a price empty to hide it. Existing bookings keep their price.</p>
         <label for="p-cut" data-t>Regular cut</label><input id="p-cut" inputmode="decimal" maxlength="6" placeholder="€">
@@ -574,6 +585,12 @@ const EL = {
   'How far ahead can I book?': 'Πόσο νωρίτερα μπορώ να κλείσω;', 'Up to six months. Days we are closed are greyed out in the calendar.': 'Έως έξι μήνες πριν. Οι μέρες που είμαστε κλειστά φαίνονται γκρι στο ημερολόγιο.',
   'Service': 'Υπηρεσία', 'Day': 'Μέρα', 'What would you like?': 'Τι θα ήθελες;', 'Regular cut': 'Κούρεμα', 'Beard trim': 'Περιποίηση γενιών', 'Cut and beard trim': 'Κούρεμα και γένια', 'Price': 'Τιμή',
   'Choose what you would like to book.': 'Διάλεξε τι θέλεις να κλείσεις.',
+  'Text reminders': 'Υπενθυμίσεις SMS', 'Send a test text to': 'Στείλε δοκιμαστικό SMS στο', 'Send test text': 'Αποστολή δοκιμαστικού',
+  'On. Texts are sent by the shop’s Android phone, so keep it charged and online.': 'Ενεργές. Τα SMS στέλνονται από το Android του μαγαζιού, οπότε κράτα το φορτισμένο και συνδεδεμένο.',
+  'On. Texts are sent by Twilio.': 'Ενεργές. Τα SMS στέλνονται μέσω Twilio.', 'Test mode. Texts are only written to the logs.': 'Δοκιμαστική λειτουργία. Τα SMS γράφονται μόνο στα logs.',
+  'Off. Clients do not get reminder texts yet.': 'Ανενεργές. Οι πελάτες δεν λαμβάνουν ακόμα SMS.', 'Texts are not set up yet.': 'Τα SMS δεν έχουν ρυθμιστεί ακόμα.',
+  'Handed over for sending. It should arrive within a minute.': 'Δόθηκε για αποστολή. Θα πρέπει να φτάσει μέσα σε ένα λεπτό.', 'Too many attempts. Try again later.': 'Πάρα πολλές προσπάθειες. Δοκίμασε αργότερα.',
+  'The text service refused the username or password. Check them in Render.': 'Η υπηρεσία SMS δεν δέχτηκε το όνομα χρήστη ή τον κωδικό. Έλεγξέ τα στο Render.', 'The text could not be sent. The reason is in the Render logs.': 'Το SMS δεν στάλθηκε. Ο λόγος φαίνεται στα logs του Render.',
   'Prices': 'Τιμές', 'Save prices': 'Αποθήκευση τιμών', 'Set the price in euros for each option. Leave a price empty to hide it. Existing bookings keep their price.': 'Βάλε την τιμή σε ευρώ για κάθε επιλογή. Άφησε κενή όποια δεν θέλεις να φαίνεται. Τα ραντεβού που έχουν ήδη κλείσει κρατούν την τιμή τους.',
   'Enter prices from 0 to 999, or leave them empty.': 'Γράψε τιμές από 0 έως 999 ή άφησέ τες κενές.', 'Sign in required.': 'Χρειάζεται σύνδεση.',
   // Booking errors (the server sends these in English)
@@ -974,7 +991,7 @@ function openAdmin() { $('admin').hidden = false; document.body.style.overflow =
 function closeAdmin() { $('admin').hidden = true; $('ap').value = ''; document.body.style.overflow = ''; }
 async function reload() {
   const r = await api('/api/bookings');
-  if (r.ok) showDash(r.d.bookings); else { $('adash').hidden = true; $('alogin').hidden = false; }
+  if (r.ok) { showDash(r.d.bookings); loadSms(); } else { $('adash').hidden = true; $('alogin').hidden = false; }
 }
 $('blogin').onclick = async () => { openAdmin(); $('alogin').hidden = false; $('adash').hidden = true; await reload(); if (!$('alogin').hidden) $('ae').focus(); };
 $('aclose').onclick = closeAdmin;
@@ -1015,6 +1032,18 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   $('tres').hidden = b.dataset.tab !== 'res'; $('tblk').hidden = b.dataset.tab !== 'blk'; $('tprc').hidden = b.dataset.tab !== 'prc';
   if (b.dataset.tab === 'blk') loadBlocks(); else if (b.dataset.tab === 'prc') editPrices(); else reload();
 });
+let smsVia = 'off';
+function drawSms() {
+  $('smsvia').textContent = t({ phone: 'On. Texts are sent by the shop’s Android phone, so keep it charged and online.', twilio: 'On. Texts are sent by Twilio.', dry: 'Test mode. Texts are only written to the logs.' }[smsVia] || 'Off. Clients do not get reminder texts yet.');
+  $('smsform').hidden = smsVia === 'off';
+}
+async function loadSms() { const r = await api('/api/sms'); if (r.ok) { smsVia = r.d.via; drawSms(); } }
+$('ssend').onclick = async () => {
+  $('ssend').disabled = true; $('smsg').textContent = '';
+  const r = await api('/api/sms-test', { method: 'POST', body: JSON.stringify({ ph: $('sp').value.trim() }) });
+  $('ssend').disabled = false; $('smsg').classList.toggle('good', r.ok);
+  $('smsg').textContent = t(r.ok ? 'Handed over for sending. It should arrive within a minute.' : (r.d && r.d.error) || 'No connection.');
+};
 async function editPrices() {
   $('pmsg').textContent = ''; await loadPrices();
   for (const s in SERVICES) { $('p-' + s).value = hasPrice(PRICES[s]) ? String(PRICES[s]).replace('.', lang === 'el' ? ',' : '.') : ''; $('p-' + s).classList.remove('bad'); }
@@ -1078,7 +1107,7 @@ document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
   translatePage(); drawServices(); drawStatus(); drawNext(); drawCal(); drawReceipt(); $('err').textContent = '';
   if (date) { drawTimes(); if (time && service) drawWhen(); }
   if (mine && !$('mine').hidden) lock(mine);
-  if (!$('adash').hidden) { showDash(DASH); drawBlocks(); }
+  if (!$('adash').hidden) { showDash(DASH); drawBlocks(); drawSms(); $('smsg').textContent = ''; }
 });
 drawStatus(); setInterval(drawStatus, 60000);
 

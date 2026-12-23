@@ -50,9 +50,22 @@ The free plan has no disk and sleeps after 15 idle minutes. Two free services fi
 - SITE_URL: only needed with your own domain, so shared links show the logo. Render's own address is picked up automatically.
 
 ## SMS reminders (1 hour before)
-The server texts each client once, about an hour before their cut. It uses Twilio (twilio.com).
+The server texts each client once, about an hour before their cut. Texts go out from the shop's own Android phone, or through Twilio.
 Reminders are skipped for bookings made less than an hour ahead, and nothing is sent after the appointment has started.
 
+### From an Android phone (uses the phone plan's texts)
+1. On the phone, install the SMSGate app from https://sms-gate.app and allow it to send SMS.
+2. Turn on "Cloud server" in the app and start it. The app then shows a username and a password.
+3. In Render > Environment add SMSGATE_USER and SMSGATE_PASSWORD with those values.
+4. Redeploy. The logs should say "SMS reminders are ON, sent by the shop phone (SMSGate)".
+5. In the barber dashboard, open "Text reminders" under the reservations and send yourself a test text.
+
+Keep the phone charged, online and with signal, and turn off battery optimisation for the app.
+If the phone is offline, a reminder waits and is dropped once the appointment starts.
+Clients' numbers and the reminder text pass through the SMSGate server on their way to the phone.
+SMSGATE_URL is only needed if you run your own SMSGate server.
+
+### With Twilio (paid, used only if the phone is not set up)
 1. Create a Twilio account and get a sender (a Twilio phone number, or a Messaging Service). Check Twilio's rules for sending to Greece.
 2. In Render > Environment add:
    - TWILIO_ACCOUNT_SID = your Account SID

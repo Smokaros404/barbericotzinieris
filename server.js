@@ -17,12 +17,17 @@ const EMAIL = (process.env.BARBER_EMAIL || '').trim().toLowerCase();
 const PASS = process.env.BARBER_PASSWORD || '';
 const PROD = process.env.NODE_ENV === 'production';
 const PROXY = process.env.TRUST_PROXY === '1';
-// SMS reminders (Twilio). Leave the TWILIO_* variables empty to switch reminders off.
+// SMS reminders through the shop's own Android phone, with the SMSGate app (sms-gate.app).
+const GATE_USER = process.env.SMSGATE_USER || '', GATE_PASS = process.env.SMSGATE_PASSWORD || '';
+const GATE_URL = (process.env.SMSGATE_URL || 'https://api.sms-gate.app/3rdparty/v1').replace(/\/+$/, '');
+const GATE_ON = !!(GATE_USER && GATE_PASS);
+// Or through Twilio, a paid service (used only if the phone is not set up). Leave the TWILIO_* variables empty to switch reminders off.
 const SID = process.env.TWILIO_ACCOUNT_SID || '', TOKEN = process.env.TWILIO_AUTH_TOKEN || '', FROM = process.env.TWILIO_FROM || '';
 const DRY = process.env.SMS_DRY_RUN === '1';
 const CC = (process.env.DEFAULT_COUNTRY_CODE || '30').replace(/\D/g, '');
 const SHOP = process.env.SHOP_NAME || 'Balkan Cuts';
-const SMS_ON = DRY || !!(SID && TOKEN && FROM);
+const SMS_ON = DRY || GATE_ON || !!(SID && TOKEN && FROM);
+const SMS_VIA = DRY ? 'dry' : GATE_ON ? 'phone' : SMS_ON ? 'twilio' : 'off';
 if (!EMAIL || PASS.length < 10) {
   console.error('Set BARBER_EMAIL and BARBER_PASSWORD (at least 10 characters) before starting.');
   process.exit(1);
@@ -257,6 +262,22 @@ async function api(req, res, url) {
     return send(res, 200, { bookings: list.map(({ token, ...b }) => b) });
   }
 
+  // Lets the barber check that texts really arrive.
+  if (route === 'GET /api/sms') return authed(req) ? send(res, 200, { via: SMS_VIA }) : send(res, 401, { error: 'Sign in required.' });
+  if (route === 'POST /api/sms-test') {
+    if (!authed(req)) return send(res, 401, { error: 'Sign in required.' });
+    if (!SMS_ON) return send(res, 400, { error: 'Texts are not set up yet.' });
+    if (tooMany('smstest', 10, 3600e3)) return send(res, 429, { error: 'Too many attempts. Try again later.' });
+    const ph = String((await readBody(req)).ph || '').trim();
+    if (!/^[+\d][\d\s()-]{7,24}$/.test(ph) || ph.replace(/\D/g, '').length < 8) return send(res, 400, { error: 'Enter a valid mobile number.' });
+    try { await sendSms(e164(ph), SHOP + ': test text. Reminders are working.', crypto.randomUUID(), 600); }
+    catch (e) {
+      console.error('Test SMS failed:', e.message);
+      return send(res, 502, { error: / 40[13] /.test(e.message) ? 'The text service refused the username or password. Check them in Render.' : 'The text could not be sent. The reason is in the Render logs.' });
+    }
+    return send(res, 200, { ok: true });
+  }
+
   const del = url.pathname.match(/^\/api\/bookings\/([\w-]+)$/);
   if (req.method === 'DELETE' && del) {
     if (!authed(req)) return send(res, 401, { error: 'Sign in required.' });
@@ -275,8 +296,20 @@ function e164(raw) {
   if (d.startsWith('00')) return '+' + d.slice(2);
   return '+' + CC + d.replace(/^0+/, '');
 }
-async function sendSms(to, text) {
+// id: the same id is never sent twice by the phone. ttl: seconds after which a text not yet sent is dropped.
+async function sendSms(to, text, id, ttl) {
   if (DRY) { console.log('[SMS dry run] to', to, ':', text); return; }
+  if (GATE_ON) {
+    const r = await fetch(GATE_URL + '/messages', {
+      method: 'POST',
+      headers: { Authorization: 'Basic ' + Buffer.from(GATE_USER + ':' + GATE_PASS).toString('base64'), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, textMessage: { text }, phoneNumbers: [to], ttl }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (r.status === 409) return; // an earlier try already got through
+    if (!r.ok) throw new Error('SMSGate ' + r.status + ' ' + (await r.text()).slice(0, 200));
+    return;
+  }
   const p = new URLSearchParams({ To: to, Body: text });
   p.set(/^MG/.test(FROM) ? 'MessagingServiceSid' : 'From', FROM);
   const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${SID}/Messages.json`, {
@@ -303,7 +336,7 @@ async function remind() {
       if (u > 60) continue;
       if ((b.tries || 0) >= 3) { b.reminded = 'failed'; save(); continue; }
       try {
-        await sendSms(e164(b.ph), `${SHOP}: reminder, your cut is today at ${b.time.padStart(5, '0')}. See you soon!`);
+        await sendSms(e164(b.ph), `${SHOP}: reminder, your cut is today at ${b.time.padStart(5, '0')}. See you soon!`, b.id, u * 60);
         b.reminded = 'sent';
       } catch (e) { b.tries = (b.tries || 0) + 1; console.error('SMS failed:', e.message); }
       save();
@@ -354,7 +387,7 @@ const server = http.createServer(async (req, res) => {
   server.listen(PORT, () => {
     console.log(SHOP + ' running on port ' + PORT);
     console.log('Storage: ' + (KV_ON ? 'Upstash (cloud)' : 'file in ' + DIR + (PROD ? ' (lost on restart unless this is a persistent disk)' : '')));
-    console.log(SMS_ON ? 'SMS reminders are ON' + (DRY ? ' (dry run: texts are only printed)' : '') : 'SMS reminders are OFF (set the TWILIO_* variables to turn them on)');
+    console.log(SMS_ON ? 'SMS reminders are ON' + (DRY ? ' (dry run: texts are only printed)' : GATE_ON ? ', sent by the shop phone (SMSGate)' : ', sent by Twilio') : 'SMS reminders are OFF (set SMSGATE_USER and SMSGATE_PASSWORD to turn them on)');
     if (SMS_ON) { setInterval(remind, 60000); setTimeout(remind, 5000); }
   });
 })();
