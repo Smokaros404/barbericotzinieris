@@ -36,6 +36,11 @@ try { DB = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch (e) {}
 const BFILE = path.join(DIR, 'blocks.json');
 let BLK = [];
 try { BLK = JSON.parse(fs.readFileSync(BFILE, 'utf8')); } catch (e) {}
+// What a client can book. The barber sets the prices (euros) in the dashboard; null = no price shown.
+const SERVICES = ['cut', 'beard', 'both'];
+const PFILE = path.join(DIR, 'prices.json');
+let PRICES = { cut: null, beard: null, both: null };
+try { PRICES = { ...PRICES, ...JSON.parse(fs.readFileSync(PFILE, 'utf8')) }; } catch (e) {}
 // Optional cloud storage: Upstash Redis (free tier, no card). Use it on hosts without a
 // persistent disk (Render free plan), so bookings survive restarts and redeploys.
 const KV_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, '');
@@ -66,13 +71,15 @@ async function push(name, getValue) {
 }
 const writeFile = (f, v) => { try { fs.writeFileSync(f + '.tmp', JSON.stringify(v)); fs.renameSync(f + '.tmp', f); } catch (e) { if (!KV_ON) throw e; } };
 const saveBlk = () => { writeFile(BFILE, BLK); push('blocks', () => BLK); };
+const savePrices = () => { writeFile(PFILE, PRICES); push('prices', () => PRICES); };
 const save = () => { writeFile(FILE, DB); push('bookings', () => DB); };
 async function loadCloud() {
   if (!KV_ON) return;
   // If this fails we stop instead of starting empty, so we never overwrite saved bookings.
-  const [b, k] = await Promise.all([kv(['GET', KV_PREFIX + 'bookings']), kv(['GET', KV_PREFIX + 'blocks'])]);
+  const [b, k, p] = await Promise.all(['bookings', 'blocks', 'prices'].map(n => kv(['GET', KV_PREFIX + n])));
   if (b) DB = JSON.parse(b); else if (DB.length) save();
   if (k) BLK = JSON.parse(k); else if (BLK.length) saveBlk();
+  if (p) PRICES = { ...PRICES, ...JSON.parse(p) }; else if (SERVICES.some(s => PRICES[s] !== null)) savePrices();
 }
 // Personal data is kept only as long as needed: drop bookings more than 60 days old.
 function prune() {
@@ -156,7 +163,7 @@ async function api(req, res, url) {
     if (tooMany('mine' + ip(req), 120, 3600e3)) return send(res, 429, { error: 'Too many requests.' });
     const t = url.searchParams.get('token') || '';
     const b = t.length === 32 ? DB.find(x => x.token === t && upcoming(x)) : null;
-    return send(res, 200, b ? { active: true, booking: { fn: b.fn, ln: b.ln, date: b.date, time: b.time } } : { active: false });
+    return send(res, 200, b ? { active: true, booking: { fn: b.fn, ln: b.ln, date: b.date, time: b.time, service: b.service, price: b.price } } : { active: false });
   }
 
   if (route === 'POST /api/bookings') {
@@ -168,6 +175,8 @@ async function api(req, res, url) {
     if (!/^[+\d][\d\s()-]{7,24}$/.test(ph) || ph.replace(/\D/g, '').length < 8) return send(res, 400, { error: 'Enter a valid mobile number.' });
     const bad = validDate(date);
     if (bad) return send(res, 400, { error: bad });
+    const service = String(b.service || '');
+    if (!SERVICES.includes(service)) return send(res, 400, { error: 'Choose what you would like to book.' });
     if (!OPEN.includes(time)) return send(res, 400, { error: 'Invalid time.' });
     const [h, m] = time.split(':').map(Number);
     if (date === today() && h * 60 + m <= nowMin()) return send(res, 400, { error: 'That time has passed.' });
@@ -175,11 +184,28 @@ async function api(req, res, url) {
       return send(res, 403, { error: 'This number already has an upcoming booking. You can book again once it is done, or if the barbershop cancels it.', code: 'already_booked' });
     if (takenOn(date).includes(time)) return send(res, 409, { error: 'That time was just taken.', taken: takenOn(date) });
     const token = crypto.randomBytes(16).toString('hex');
-    const bk = { id: crypto.randomUUID(), token, fn, ln, ph, date, time, at: Date.now() };
+    // The price is kept with the booking, so later price changes do not affect it.
+    const price = PRICES[service];
+    const bk = { id: crypto.randomUUID(), token, fn, ln, ph, date, time, service, price, at: Date.now() };
     if (minsUntil(bk) <= 60) bk.reminded = 'skipped'; // booked less than an hour ahead: no reminder
     DB.push(bk);
     save();
-    return send(res, 201, { ok: true, token });
+    return send(res, 201, { ok: true, token, price });
+  }
+
+  if (route === 'GET /api/prices') return send(res, 200, { prices: PRICES });
+
+  if (route === 'PUT /api/prices') {
+    if (!authed(req)) return send(res, 401, { error: 'Sign in required.' });
+    const b = await readBody(req), next = {};
+    for (const s of SERVICES) {
+      const v = b.prices && b.prices[s];
+      if (v === null) { next[s] = null; continue; }
+      if (typeof v !== 'number' || !(v >= 0 && v <= 999)) return send(res, 400, { error: 'Enter prices from 0 to 999, or leave them empty.' });
+      next[s] = Math.round(v * 100) / 100;
+    }
+    PRICES = next; savePrices();
+    return send(res, 200, { prices: PRICES });
   }
 
   if (route === 'GET /api/closed') {

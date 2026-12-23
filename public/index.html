@@ -217,8 +217,13 @@ main{overflow-x:clip}
 .day.today{border-color:var(--line2)}
 .day.sel,.time.sel{background:var(--orange);border-color:var(--orange);color:#000;font-weight:700;animation:pop3d .5s var(--ease)}
 @keyframes pop3d{from{transform:perspective(300px) rotateX(70deg) scale(.8)}to{transform:none}}
+.svcs{display:grid;gap:10px}
+.svc{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px;padding:14px 20px;border-radius:14px;border:1px solid var(--line2);background:rgba(255,255,255,.015);color:var(--text);font-weight:600;font-size:1.08rem;text-align:left;cursor:pointer;transition:border-color .2s,background .2s}
+.svc:hover{border-color:var(--orange)}
+.svc b{font:900 1.25rem/1 var(--display);white-space:nowrap}
+.svc[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:#000}
 .times{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-@media(max-width:420px){.times{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:420px){.stepper span{font-size:.8rem}.tabs{padding:3px;gap:2px}.tab{padding:11px 4px;font-size:.88rem}.times{grid-template-columns:repeat(3,1fr)}}
 .time{padding:13px 0;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.015);color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums;transition:border-color .2s,transform .2s var(--ease),background .2s}
 .time:hover:not(:disabled){border-color:var(--orange);transform:translateY(-2px)}
 .time:disabled{color:#4a4a4a;text-decoration:line-through;cursor:default;border-color:var(--line)}
@@ -231,6 +236,7 @@ input.bad{border-color:var(--red);animation:shake .35s}
 input[type=date]{color-scheme:dark}
 @keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .err{color:#ff6b74;font-size:.85rem;min-height:1.3em;margin-top:8px}
+.err.good{color:#6fd486}
 .row{display:flex;gap:10px;margin-top:22px}
 .note{color:var(--dim);font-size:.78rem;margin:6px 0 0;line-height:1.45}
 .row .btn{flex:1}
@@ -304,6 +310,7 @@ footer{border-top:1px solid var(--line)}
 .ar>b{font-family:var(--display);font-size:1.3rem;min-width:66px;font-variant-numeric:tabular-nums}
 .ar>div{flex:1;min-width:0;word-break:break-word}
 .ar a{color:var(--mute);font-size:.9rem}
+.svcline{color:var(--orange-hi);font-size:.92rem}
 .tabs{display:flex;gap:6px;margin-bottom:20px;padding:4px;border:1px solid var(--line2);border-radius:14px}
 .tab{flex:1;padding:11px;border-radius:10px;border:0;background:none;color:var(--mute);cursor:pointer;transition:all .25s}
 .tab.on{background:var(--orange);color:#000;font-weight:600}
@@ -379,12 +386,13 @@ footer{border-top:1px solid var(--line)}
     <div class="book-wrap">
       <div class="book-side reveal">
         <h2 data-t>Book a chair</h2>
-        <p data-t>Three quick steps. We hold your slot and text you a reminder one hour before.</p>
+        <p data-t>Four quick steps. We hold your slot and text you a reminder one hour before.</p>
         <div class="info">
           <div><span data-t>Monday – Saturday</span><b>09:00 – 19:00</b></div>
           <div><span data-t>Sunday</span><b data-t>Closed</b></div>
           <div><span data-t>Slots</span><b data-t>Every 30 minutes</b></div>
         </div>
+        <div class="info" id="plist"></div>
       </div>
 
       <div class="reveal">
@@ -398,12 +406,20 @@ footer{border-top:1px solid var(--line)}
 
         <div class="card" id="bookcard">
           <div class="stepper" id="steps">
-            <div class="on"><i></i><span data-t>Date</span></div>
+            <div class="on"><i></i><span data-t>Service</span></div>
+            <div><i></i><span data-t>Day</span></div>
             <div><i></i><span data-t>Time</span></div>
             <div><i></i><span data-t>Details</span></div>
           </div>
           <div class="views">
-            <section class="view show" id="v1">
+            <section class="view show" id="v0">
+              <h3 data-t>What would you like?</h3>
+              <p class="sub" id="heldLabel" hidden></p>
+              <div class="svcs" id="svcs" style="margin-top:16px"></div>
+              <div class="row"><button class="btn" id="to1" disabled data-t>Continue</button></div>
+            </section>
+
+            <section class="view" id="v1">
               <h3 data-t>Choose a date</h3>
               <div class="cal-head">
                 <button class="nav" id="prev" aria-label="Previous month">‹</button>
@@ -411,14 +427,14 @@ footer{border-top:1px solid var(--line)}
                 <button class="nav" id="next" aria-label="Next month">›</button>
               </div>
               <div class="grid" id="cal"></div>
-              <div class="row"><button class="btn" id="to2" disabled data-t>Choose a time</button></div>
+              <div class="row"><button class="btn ghost" data-back="1" data-t>Back</button><button class="btn" id="to2" disabled data-t>Choose a time</button></div>
             </section>
 
             <section class="view" id="v2">
               <h3 data-t>Choose a time</h3>
               <p class="sub" id="dateLabel"></p>
               <div class="times" id="times"></div>
-              <div class="row"><button class="btn ghost" data-back="1" data-t>Back</button><button class="btn" id="to3" disabled data-t>Continue</button></div>
+              <div class="row"><button class="btn ghost" data-back="2" data-t>Back</button><button class="btn" id="to3" disabled data-t>Continue</button></div>
             </section>
 
             <section class="view" id="v3">
@@ -429,7 +445,7 @@ footer{border-top:1px solid var(--line)}
               <label for="ph" data-t>Mobile number (for your reminder text)</label><input id="ph" type="tel" inputmode="tel" autocomplete="tel" placeholder="+30 690 000 0000" maxlength="25">
               <div class="err" id="err" role="alert"></div>
               <p class="note" data-t>We use your name and number only for this booking and its reminder text, and delete them within 60 days of your appointment.</p>
-              <div class="row"><button class="btn ghost" data-back="2" data-t>Back</button><button class="btn" id="book" data-t>Book my cut</button></div>
+              <div class="row"><button class="btn ghost" data-back="3" data-t>Back</button><button class="btn" id="book" data-t>Book my cut</button></div>
             </section>
 
             <section class="view" id="v4">
@@ -488,8 +504,16 @@ footer{border-top:1px solid var(--line)}
       <div class="row"><button class="btn" id="ago" data-t>Sign in</button></div>
     </div>
     <div id="adash" hidden>
-      <div class="tabs"><button class="tab on" data-tab="res" data-t>Reservations</button><button class="tab" data-tab="blk" data-t>Block time</button></div>
+      <div class="tabs"><button class="tab on" data-tab="res" data-t>Reservations</button><button class="tab" data-tab="blk" data-t>Block time</button><button class="tab" data-tab="prc" data-t>Prices</button></div>
       <div id="tres"><p class="sub" id="acount"></p><div id="alist"></div></div>
+      <div id="tprc" hidden>
+        <p class="sub" data-t>Set the price in euros for each option. Leave a price empty to hide it. Existing bookings keep their price.</p>
+        <label for="p-cut" data-t>Regular cut</label><input id="p-cut" inputmode="decimal" maxlength="6" placeholder="€">
+        <label for="p-beard" data-t>Beard trim</label><input id="p-beard" inputmode="decimal" maxlength="6" placeholder="€">
+        <label for="p-both" data-t>Cut and beard trim</label><input id="p-both" inputmode="decimal" maxlength="6" placeholder="€">
+        <div class="err" id="pmsg" role="status"></div>
+        <div class="row"><button class="btn" id="psave" data-t>Save prices</button></div>
+      </div>
       <div id="tblk" hidden>
         <p class="sub" data-t>Pick a day, then block the whole day, or tap the hours to close (orange = blocked) and save.</p>
         <label for="bd" data-t>Date</label><input id="bd" type="date">
@@ -528,7 +552,7 @@ const EL = {
   'Fades, tapers and beard work, finished with a hot towel. Tap a photo to watch the videos on Instagram.': 'Fade, taper και περιποίηση γενιών, με ζεστή πετσέτα στο τέλος. Πάτησε μια φωτογραφία για να δεις τα βίντεο στο Instagram.',
   'Textured fringe': 'Φράντζα με υφή', 'Top knot': 'Κότσος', 'Textured crop': 'Κοντό με υφή', 'Short crop': 'Κοντό', 'Wavy fringe': 'Σπαστή φράντζα', 'In the chair': 'Στην καρέκλα',
   'Mid fade': 'Mid fade', 'Low fade': 'Low fade', 'Skin fade and beard': 'Skin fade και γένια', 'Taper and beard': 'Taper και γένια', 'At the shop': 'Στο μαγαζί',
-  'Book a chair': 'Κλείσε την ώρα σου', 'Three quick steps. We hold your slot and text you a reminder one hour before.': 'Τρία γρήγορα βήματα. Κρατάμε την ώρα σου και σου στέλνουμε SMS μία ώρα πριν.',
+  'Book a chair': 'Κλείσε την ώρα σου', 'Four quick steps. We hold your slot and text you a reminder one hour before.': 'Τέσσερα γρήγορα βήματα. Κρατάμε την ώρα σου και σου στέλνουμε SMS μία ώρα πριν.',
   'Monday – Saturday': 'Δευτέρα – Σάββατο', 'Sunday': 'Κυριακή', 'Closed': 'Κλειστά', 'Slots': 'Ραντεβού', 'Every 30 minutes': 'Κάθε 30 λεπτά',
   'You’re booked': 'Το ραντεβού έκλεισε', 'You can book again once this cut is done, or if the barbershop cancels it.': 'Μπορείς να ξανακλείσεις μετά το κούρεμα ή αν το ακυρώσει το κουρείο.',
   'Date': 'Ημερομηνία', 'Time': 'Ώρα', 'Details': 'Στοιχεία', 'Choose a date': 'Διάλεξε ημερομηνία', 'Choose a time': 'Διάλεξε ώρα',
@@ -548,6 +572,10 @@ const EL = {
   'Can I book for a friend too?': 'Μπορώ να κλείσω και για έναν φίλο;',
   'Each mobile number can hold one upcoming booking, so your friend needs to book with their own number.': 'Κάθε κινητό μπορεί να έχει ένα ενεργό ραντεβού, οπότε ο φίλος σου πρέπει να κλείσει με το δικό του κινητό.',
   'How far ahead can I book?': 'Πόσο νωρίτερα μπορώ να κλείσω;', 'Up to six months. Days we are closed are greyed out in the calendar.': 'Έως έξι μήνες πριν. Οι μέρες που είμαστε κλειστά φαίνονται γκρι στο ημερολόγιο.',
+  'Service': 'Υπηρεσία', 'Day': 'Μέρα', 'What would you like?': 'Τι θα ήθελες;', 'Regular cut': 'Κούρεμα', 'Beard trim': 'Περιποίηση γενιών', 'Cut and beard trim': 'Κούρεμα και γένια', 'Price': 'Τιμή',
+  'Choose what you would like to book.': 'Διάλεξε τι θέλεις να κλείσεις.',
+  'Prices': 'Τιμές', 'Save prices': 'Αποθήκευση τιμών', 'Set the price in euros for each option. Leave a price empty to hide it. Existing bookings keep their price.': 'Βάλε την τιμή σε ευρώ για κάθε επιλογή. Άφησε κενή όποια δεν θέλεις να φαίνεται. Τα ραντεβού που έχουν ήδη κλείσει κρατούν την τιμή τους.',
+  'Enter prices from 0 to 999, or leave them empty.': 'Γράψε τιμές από 0 έως 999 ή άφησέ τες κενές.', 'Sign in required.': 'Χρειάζεται σύνδεση.',
   // Booking errors (the server sends these in English)
   'Enter your name.': 'Γράψε το όνομά σου.', 'Enter your surname.': 'Γράψε το επώνυμό σου.', 'Enter your name and surname.': 'Γράψε το όνομα και το επώνυμό σου.',
   'Enter a valid mobile number.': 'Γράψε ένα σωστό κινητό.', 'Enter a valid mobile number, for example +30 690 000 0000.': 'Γράψε ένα σωστό κινητό, για παράδειγμα +30 690 000 0000.',
@@ -736,10 +764,35 @@ const parseKey = k => { const [y, m, d] = k.split('-').map(Number); return new D
 function go(n) {
   step = n;
   document.querySelectorAll('.view').forEach((v, i) => v.classList.toggle('show', i === n - 1));
-  [...$('steps').children].forEach((s, i) => s.classList.toggle('on', i < Math.min(n, 3)));
+  [...$('steps').children].forEach((s, i) => s.classList.toggle('on', i < Math.min(n, 4)));
   const top = $('bookcard').getBoundingClientRect().top;
   if (top < 70 || top > innerHeight * .6) window.scrollTo({ top: top + scrollY - 90, behavior: 'smooth' });
 }
+
+// ---- Service and prices ----
+const SERVICES = { cut: 'Regular cut', beard: 'Beard trim', both: 'Cut and beard trim' };
+let PRICES = {}, service = null, held = false; // held: day and time already picked with "Next free chair"
+const hasPrice = p => typeof p === 'number';
+const euro = p => p.toLocaleString(LOCALE(), { style: 'currency', currency: 'EUR', minimumFractionDigits: p % 1 ? 2 : 0 });
+function drawServices() {
+  const box = $('svcs'), list = $('plist'), focus = box.contains(document.activeElement) && document.activeElement.dataset.s;
+  box.textContent = ''; list.textContent = '';
+  Object.entries(SERVICES).forEach(([id, name]) => {
+    const b = el('button', 'svc'); b.type = 'button'; b.dataset.s = id; b.setAttribute('aria-pressed', id === service);
+    b.append(el('span', '', t(name)));
+    b.onclick = () => { service = id; drawServices(); };
+    if (hasPrice(PRICES[id])) {
+      b.append(el('b', '', euro(PRICES[id])));
+      const r = el('div'); r.append(el('span', '', t(name)), el('b', '', euro(PRICES[id]))); list.append(r);
+    }
+    box.append(b); if (focus === id) b.focus();
+  });
+  $('to1').disabled = !service;
+  $('heldLabel').hidden = !held; if (held) $('heldLabel').textContent = atTime(date, time);
+}
+async function loadPrices() { const r = await api('/api/prices'); if (r.ok) { PRICES = r.d.prices; drawServices(); } }
+$('to1').onclick = () => { if (held) { held = false; toDetails(); } else go(2); };
+function toDetails() { drawWhen(); go(4); $('fn').focus({ preventScroll: true }); }
 
 function drawCal() {
   const y = view.getFullYear(), m = view.getMonth();
@@ -770,7 +823,7 @@ function busy(d, t) {
   return false;
 }
 const atTime = (d, s) => t('{date} at {time}', { date: fmtDate(d), time: hhmm(s) });
-const drawWhen = () => { $('whenLabel').textContent = atTime(date, time); };
+const drawWhen = () => { $('whenLabel').textContent = t(SERVICES[service]) + (hasPrice(PRICES[service]) ? ' (' + euro(PRICES[service]) + ')' : '') + ', ' + atTime(date, time); };
 function drawTimes(note) {
   $('dateLabel').textContent = note ? t(note) : fmtDate(date);
   const free = OPEN.filter(t => !busy(date, t));
@@ -785,10 +838,10 @@ $('to2').onclick = async () => {
   $('to2').disabled = false;
   if (!r.ok) { SLOTS[key(date)] = []; if (r.status === 400 && r.d) { alert(t(r.d.error)); return; } }
   else SLOTS[key(date)] = r.d.taken;
-  drawTimes(); go(2);
+  drawTimes(); go(3);
 };
 $('times').onclick = e => { const b = e.target.closest('.time'); if (!b || b.disabled) return; time = b.dataset.slot; drawTimes(); };
-$('to3').onclick = () => { drawWhen(); go(3); $('fn').focus({ preventScroll: true }); };
+$('to3').onclick = toDetails;
 document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => go(+b.dataset.back));
 
 function bad(input, msg) { input.classList.add('bad'); $('err').textContent = t(msg); input.focus(); }
@@ -801,18 +854,18 @@ $('book').onclick = async () => {
   if (!ln) return bad($('ln'), 'Enter your surname.');
   if (ph.replace(/\D/g, '').length < 8 || !/^[+\d][\d\s()-]{7,24}$/.test(ph)) return bad($('ph'), 'Enter a valid mobile number, for example +30 690 000 0000.');
   $('book').disabled = true;
-  const r = await api('/api/bookings', { method: 'POST', body: JSON.stringify({ fn, ln, ph, date: key(date), time }) });
+  const r = await api('/api/bookings', { method: 'POST', body: JSON.stringify({ fn, ln, ph, date: key(date), time, service }) });
   $('book').disabled = false;
-  if (r.status === 409) { SLOTS[key(date)] = (r.d && r.d.taken) || []; time = null; drawTimes('That time was just taken. Choose another one.'); go(2); return; }
+  if (r.status === 409) { SLOTS[key(date)] = (r.d && r.d.taken) || []; time = null; drawTimes('That time was just taken. Choose another one.'); go(3); return; }
   if (!r.ok) { $('err').textContent = t((r.d && r.d.error) || 'Could not book. Check your connection and try again.'); return; }
-  mine = { fn, ln, date: key(date), time }; receipt = { ...mine, ph }; drawReceipt();
+  mine = { fn, ln, date: key(date), time, service, price: r.d.price }; receipt = { ...mine, ph }; drawReceipt();
   try { localStorage.setItem('bc-token', r.d.token); } catch (e) {}
-  go(4); findNext();
+  go(5); findNext();
 };
 let receipt = null;
 function drawReceipt() {
   if (!receipt) return;
-  const b = receipt, rows = [['Date', fmtDate(parseKey(b.date))], ['Time', hhmm(b.time)], ['Name', b.fn + ' ' + b.ln], ['Mobile', b.ph]];
+  const b = receipt, rows = [['Service', t(SERVICES[b.service])], ...(hasPrice(b.price) ? [['Price', euro(b.price)]] : []), ['Date', fmtDate(parseKey(b.date))], ['Time', hhmm(b.time)], ['Name', b.fn + ' ' + b.ln], ['Mobile', b.ph]];
   $('thanks').textContent = t('See you soon, {name}.', { name: b.fn });
   $('sum').textContent = '';
   rows.forEach(([k, v]) => { const d = el('div'); d.append(el('span', '', t(k)), el('b', '', v)); $('sum').append(d); });
@@ -888,19 +941,20 @@ $('next-free').onclick = async () => {
   if (!nextFree) { $('book-sec').scrollIntoView({ behavior: 'smooth' }); return; }
   ({ date, time } = nextFree);
   view = new Date(date.getFullYear(), date.getMonth(), 1);
-  $('to2').disabled = false; drawCal(); drawTimes(); drawWhen(); go(3);
-  $('fn').focus({ preventScroll: true });
+  $('to2').disabled = false; drawCal(); drawTimes();
+  if (service) toDetails(); else { held = true; drawServices(); go(1); }
 };
 
 
+const svcText = b => t(SERVICES[b.service]) + (hasPrice(b.price) ? ' (' + euro(b.price) + ')' : '');
 function lock(b) {
   mine = b;
-  $('minetxt').textContent = b.fn + ' ' + b.ln + ', ' + atTime(parseKey(b.date), b.time); drawCalAdd(b); $('next-free').hidden = true;
+  $('minetxt').textContent = b.fn + ' ' + b.ln + ', ' + (b.service ? svcText(b) + ', ' : '') + atTime(parseKey(b.date), b.time); drawCalAdd(b); $('next-free').hidden = true;
   $('bookcard').hidden = true; $('mine').hidden = false;
 }
 function unlock() {
   mine = null; $('mine').hidden = true; $('bookcard').hidden = false;
-  date = null; time = null; ['fn', 'ln', 'ph'].forEach(i => $(i).value = ''); $('to2').disabled = true; drawCal(); go(1); findNext();
+  date = null; time = null; service = null; held = false; drawServices(); ['fn', 'ln', 'ph'].forEach(i => $(i).value = ''); $('to2').disabled = true; drawCal(); go(1); findNext();
 }
 $('again').onclick = () => { if (mine) lock(mine); else unlock(); };
 async function checkMine() {
@@ -908,10 +962,10 @@ async function checkMine() {
   if (!tok) return;
   const r = await api('/api/mine?token=' + encodeURIComponent(tok));
   if (!r.ok) return;
-  if (r.d.active) { if (step !== 4) lock(r.d.booking); }
+  if (r.d.active) { if (step !== 5) lock(r.d.booking); }
   else { try { localStorage.removeItem('bc-token'); } catch (e) {} if (mine && !$('mine').hidden) unlock(); else mine = null; }
 }
-drawCal();
+drawCal(); drawServices(); loadPrices();
 api('/api/closed').then(r => { if (r.ok) { r.d.dates.forEach(d => CLOSED.add(d)); drawCal(); drawStatus(); } return checkMine(); }).then(findNext);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkMine(); });
 
@@ -945,7 +999,9 @@ function showDash(L) {
     if (b.date !== last) { last = b.date; box.append(el('div', 'ad', fmtDate(parseKey(b.date)))); }
     const r = el('div', 'ar'), w = el('div'), a = el('a', '', b.ph);
     a.href = 'tel:' + b.ph.replace(/[^\d+]/g, '');
-    w.append(el('div', '', b.fn + ' ' + b.ln), a);
+    w.append(el('div', '', b.fn + ' ' + b.ln));
+    if (b.service) w.append(el('div', 'svcline', svcText(b)));
+    w.append(a);
     const x = el('button', 'nav', '×'); x.setAttribute('aria-label', t('Cancel booking'));
     x.onclick = async () => { if (confirm(t('Cancel {name} at {time}?', { name: b.fn + ' ' + b.ln, time: hhmm(b.time) }))) { await api('/api/bookings/' + b.id, { method: 'DELETE' }); reload(); } };
     r.append(el('b', '', hhmm(b.time)), w, x); box.append(r);
@@ -956,9 +1012,26 @@ let BLKS = [], selB = new Set();
 $('bd').min = key(today);
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
-  $('tres').hidden = b.dataset.tab !== 'res'; $('tblk').hidden = b.dataset.tab !== 'blk';
-  if (b.dataset.tab === 'blk') loadBlocks(); else reload();
+  $('tres').hidden = b.dataset.tab !== 'res'; $('tblk').hidden = b.dataset.tab !== 'blk'; $('tprc').hidden = b.dataset.tab !== 'prc';
+  if (b.dataset.tab === 'blk') loadBlocks(); else if (b.dataset.tab === 'prc') editPrices(); else reload();
 });
+async function editPrices() {
+  $('pmsg').textContent = ''; await loadPrices();
+  for (const s in SERVICES) { $('p-' + s).value = hasPrice(PRICES[s]) ? String(PRICES[s]).replace('.', lang === 'el' ? ',' : '.') : ''; $('p-' + s).classList.remove('bad'); }
+}
+$('psave').onclick = async () => {
+  const prices = {}; let wrong = null;
+  for (const s in SERVICES) {
+    const i = $('p-' + s), v = i.value.replace(/[€\s]/g, '').replace(',', '.');
+    const ok = v === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(v)); i.classList.toggle('bad', !ok);
+    if (!ok) wrong = wrong || i; prices[s] = v === '' ? null : +v;
+  }
+  if (wrong) { $('pmsg').classList.remove('good'); $('pmsg').textContent = t('Enter prices from 0 to 999, or leave them empty.'); wrong.focus(); return; }
+  const r = await api('/api/prices', { method: 'PUT', body: JSON.stringify({ prices }) });
+  $('pmsg').textContent = t(r.ok ? 'Saved.' : (r.d && r.d.error) || 'Could not save.');
+  $('pmsg').classList.toggle('good', r.ok);
+  if (r.ok) { PRICES = r.d.prices; drawServices(); }
+};
 async function loadBlocks() { const r = await api('/api/blocks'); if (!r.ok) return; BLKS = r.d.blocks; drawBlocks(); pickDate(); }
 function pickDate() {
   selB = new Set(); const b = BLKS.find(x => x.date === $('bd').value);
@@ -975,10 +1048,12 @@ function drawBSlots() {
 }
 $('bd').onchange = () => { $('bmsg').textContent = ''; pickDate(); };
 async function saveBlock(all) {
+  $('bmsg').classList.remove('good');
   const d = $('bd').value; if (!d) { $('bmsg').textContent = t('Choose a date first.'); return; }
   const r = await api('/api/blocks', { method: 'PUT', body: JSON.stringify({ date: d, all, times: all ? [...OPEN] : [...selB] }) });
   if (!r.ok) { $('bmsg').textContent = t((r.d && r.d.error) || 'Could not save.'); return; }
   $('bmsg').textContent = r.d.conflicts ? t('Saved. Bookings already in this time: {n}. They stay booked, so cancel them in Reservations if needed.', { n: r.d.conflicts }) : t('Saved.');
+  $('bmsg').classList.toggle('good', !r.d.conflicts);
   loadBlocks();
 }
 $('ball').onclick = () => saveBlock(true);
@@ -1000,8 +1075,8 @@ function drawBlocks() {
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
   lang = b.dataset.lang;
   try { localStorage.setItem('bc-lang', lang); } catch (e) {}
-  translatePage(); drawStatus(); drawNext(); drawCal(); drawReceipt(); $('err').textContent = '';
-  if (date) { drawTimes(); if (time) drawWhen(); }
+  translatePage(); drawServices(); drawStatus(); drawNext(); drawCal(); drawReceipt(); $('err').textContent = '';
+  if (date) { drawTimes(); if (time && service) drawWhen(); }
   if (mine && !$('mine').hidden) lock(mine);
   if (!$('adash').hidden) { showDash(DASH); drawBlocks(); }
 });
