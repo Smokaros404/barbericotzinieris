@@ -1,5 +1,5 @@
 'use strict';
-// Blade & Co. booking server. No dependencies: run with `node server.js`.
+// Balkan Cuts booking server. No dependencies: run with `node server.js`.
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 
 // Optional .env file next to server.js (KEY=value per line). Real environment variables win.
@@ -21,7 +21,7 @@ const PROXY = process.env.TRUST_PROXY === '1';
 const SID = process.env.TWILIO_ACCOUNT_SID || '', TOKEN = process.env.TWILIO_AUTH_TOKEN || '', FROM = process.env.TWILIO_FROM || '';
 const DRY = process.env.SMS_DRY_RUN === '1';
 const CC = (process.env.DEFAULT_COUNTRY_CODE || '30').replace(/\D/g, '');
-const SHOP = process.env.SHOP_NAME || 'Blade & Co.';
+const SHOP = process.env.SHOP_NAME || 'Balkan Cuts';
 const SMS_ON = DRY || !!(SID && TOKEN && FROM);
 if (!EMAIL || PASS.length < 10) {
   console.error('Set BARBER_EMAIL and BARBER_PASSWORD (at least 10 characters) before starting.');
@@ -291,15 +291,28 @@ const SEC = {
 };
 if (PROD) SEC['Strict-Transport-Security'] = 'max-age=31536000';
 
+// Logo, icons and photos: everything in public/assets.
+const TYPES = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
+// Public address of the site, used for link previews. Render sets RENDER_EXTERNAL_URL by itself.
+const ORIGIN = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:' + PORT).replace(/\/+$/, '');
+
 const server = http.createServer(async (req, res) => {
   for (const k in SEC) res.setHeader(k, SEC[k]);
   try {
     const url = new URL(req.url, 'http://x');
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-      const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
+      const html = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replaceAll('__ORIGIN__', ORIGIN);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return res.end(html);
+    }
+    const asset = req.method === 'GET' && url.pathname.match(/^\/assets\/([\w-]+(\.[a-z]+))$/);
+    if (asset && TYPES[asset[2]]) {
+      const file = path.join(__dirname, 'public', 'assets', asset[1]);
+      if (fs.existsSync(file)) {
+        res.writeHead(200, { 'Content-Type': TYPES[asset[2]], 'Cache-Control': 'public, max-age=86400' });
+        return res.end(fs.readFileSync(file));
+      }
     }
     res.writeHead(404); res.end('Not found');
   } catch (e) {

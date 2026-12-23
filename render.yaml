@@ -6,7 +6,7 @@
 # Values marked "sync: false" are secrets: enter them in Render > Environment, never in this file.
 services:
   - type: web
-    name: blade-and-co
+    name: blade-and-co # keep: renaming it makes Render create a new service with a new address
     runtime: node
     plan: free
     buildCommand: "true"
@@ -20,7 +20,7 @@ services:
       - key: SHOP_TZ
         value: Europe/Athens
       - key: SHOP_NAME
-        value: Blade & Co.
+        value: Balkan Cuts
       - key: DEFAULT_COUNTRY_CODE
         value: "30"
       - key: BARBER_EMAIL
