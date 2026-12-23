@@ -211,7 +211,7 @@ main{overflow-x:clip}
 .nav:hover:not(:disabled){background:#161616;border-color:var(--mute)}.nav:active:not(:disabled){transform:scale(.9)}.nav:disabled{opacity:.2;cursor:default}
 .grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .dow{color:var(--dim);font-size:.8rem;text-align:center;padding-bottom:4px}
-.day{aspect-ratio:1;border-radius:12px;border:1px solid transparent;background:none;color:var(--text);cursor:pointer;transition:background .2s,transform .2s var(--ease),color .2s,box-shadow .2s}
+.day{aspect-ratio:1;padding:0;min-width:0;border-radius:12px;border:1px solid transparent;background:none;color:var(--text);cursor:pointer;transition:background .2s,transform .2s var(--ease),color .2s,box-shadow .2s}
 .day:hover:not(:disabled):not(.sel){background:#181818;transform:translateY(-2px)}
 .day:disabled{color:#444;cursor:default}
 .day.today{border-color:var(--line2)}
@@ -251,6 +251,7 @@ input[type=date]{color-scheme:dark}
 
 /* ---------- Instagram band ---------- */
 .iband{background:var(--orange);color:#000;margin-top:40px;overflow:hidden}
+.iband-in>*{min-width:0}
 .iband-in{max-width:1120px;margin:0 auto;padding:0 22px;display:grid;grid-template-columns:1.5fr 1fr;gap:30px;align-items:end}
 .iband-txt{padding:clamp(48px,7vw,84px) 0}
 .iband h2{font-size:clamp(2.1rem,min(9.6vw,6vw + 1rem),4.6rem);letter-spacing:-.045em}
@@ -261,7 +262,7 @@ input[type=date]{color-scheme:dark}
 .iband :focus-visible{outline-color:#000}
 @media(max-width:860px){.iband-in{grid-template-columns:1fr;gap:0}.iband-txt{padding-bottom:20px}.iband-art{width:min(280px,80%);justify-self:center}}
 
-@media(max-width:360px){.iband h2{font-size:1.8rem}.hero-art{gap:24px}.hero-art .coin-stage{--s:190px}}
+@media(max-width:360px){.iband h2{font-size:1.65rem}.hero-art{gap:24px}.hero-art .coin-stage{--s:190px}}
 
 /* ---------- Questions ---------- */
 .faq{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:start}
@@ -273,6 +274,7 @@ input[type=date]{color-scheme:dark}
 .faq details p{margin:0 0 20px;color:var(--mute);max-width:60ch}
 .faq details a{color:var(--orange-hi)}
 @media(max-width:860px){.faq{grid-template-columns:1fr;gap:20px}}
+.book-wrap>*,.faq>*{min-width:0}
 
 /* ---------- Phone booking bar ---------- */
 .mbar{display:none}
