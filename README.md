@@ -66,6 +66,12 @@ IMPORTANT: the server must be awake at the time of the reminder. Render's free p
 
 To test without sending real texts, set SMS_DRY_RUN=1: the text is printed in the logs instead.
 
+## Services and prices (barber dashboard)
+Clients first choose a regular cut, a beard trim, or both. Log in with "Barber login" and open the "Prices" tab to set each price in euros.
+- An empty price is hidden from clients.
+- Each booking keeps the price it was made at. Every option takes one 30-minute slot.
+Prices are saved in prices.json next to bookings.json (or in Upstash).
+
 ## Blocking days and hours (barber dashboard)
 Log in with "Barber login", then open the "Block time" tab.
 - Pick a date, then tap "Block whole day", or tap the hours to close (orange = blocked) and press "Save hours".
